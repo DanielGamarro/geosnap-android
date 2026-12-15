@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo se fusiona en compilaciones debug para conectar con el backend local del emulador (10.0.2.2). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Requerido en Android 17 (API 37+) para acceder a direcciones privadas/locales como 10.0.2.2. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
+    <application android:networkSecurityConfig="@xml/network_security_config" />
+</manifest>
