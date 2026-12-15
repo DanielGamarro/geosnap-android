@@ -17,10 +17,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.geosnap.android.core.session.SessionState
 import com.geosnap.android.di.AppContainer
-import com.geosnap.android.feature.auth.ui.HomePlaceholderRoute
-import com.geosnap.android.feature.auth.ui.HomePlaceholderViewModel
 import com.geosnap.android.feature.auth.ui.LoginRoute
 import com.geosnap.android.feature.auth.ui.LoginViewModel
+import com.geosnap.android.feature.worklocations.ui.WorkLocationsRoute
+import com.geosnap.android.feature.worklocations.ui.WorkLocationsViewModel
 import kotlinx.serialization.Serializable
 
 /**
@@ -108,14 +108,15 @@ fun GeoSnapNavHost(
                 }
 
                 composable<HomeDestination> {
-                    val homeViewModel: HomePlaceholderViewModel = viewModel(
-                        factory = HomePlaceholderViewModel.factory(appContainer.authRepository),
-                    )
                     val email = (sessionState as? SessionState.Authenticated)?.userEmail
-                    HomePlaceholderRoute(
-                        userEmail = email,
-                        viewModel = homeViewModel,
+                    val workLocationsViewModel: WorkLocationsViewModel = viewModel(
+                        factory = WorkLocationsViewModel.factory(
+                            userEmail = email,
+                            workLocationRepository = appContainer.workLocationRepository,
+                            authRepository = appContainer.authRepository,
+                        ),
                     )
+                    WorkLocationsRoute(viewModel = workLocationsViewModel)
                 }
             }
         }

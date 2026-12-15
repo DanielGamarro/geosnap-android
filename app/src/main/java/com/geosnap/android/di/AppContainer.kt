@@ -15,6 +15,9 @@ import com.geosnap.android.feature.auth.data.AuthApi
 import com.geosnap.android.feature.auth.data.AuthRepositoryImpl
 import com.geosnap.android.feature.auth.data.RefreshTokenRequest
 import com.geosnap.android.feature.auth.domain.AuthRepository
+import com.geosnap.android.feature.worklocations.data.WorkLocationApi
+import com.geosnap.android.feature.worklocations.data.WorkLocationRepositoryImpl
+import com.geosnap.android.feature.worklocations.domain.WorkLocationRepository
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -56,10 +59,13 @@ class AppContainer(appContext: Context) {
     }
 
     /** Cliente HTTP sin TokenAuthenticator: evita bucles infinitos si /auth/refresh devuelve 401. */
-    private val authOkHttpClient: OkHttpClient = OkHttpClient.Builder()
+    private val baseOkHttpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .writeTimeout(NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .build()
+
+    private val authOkHttpClient: OkHttpClient = baseOkHttpClient.newBuilder()
         .addInterceptor(loggingInterceptor)
         .build()
 
@@ -82,8 +88,9 @@ class AppContainer(appContext: Context) {
     }
 
     /** Cliente HTTP autenticado para endpoints protegidos (/work-locations, /attendance, /admin/...). */
-    val authenticatedOkHttpClient: OkHttpClient = authOkHttpClient.newBuilder()
+    val authenticatedOkHttpClient: OkHttpClient = baseOkHttpClient.newBuilder()
         .addInterceptor(AuthInterceptor(sessionManager))
+        .addInterceptor(loggingInterceptor)
         .authenticator(TokenAuthenticator(sessionManager, tokenRefresher))
         .build()
 
@@ -92,6 +99,14 @@ class AppContainer(appContext: Context) {
     val authRepository: AuthRepository = AuthRepositoryImpl(
         authApi = authApi,
         sessionManager = sessionManager,
+        json = json,
+    )
+
+    private val workLocationApi: WorkLocationApi =
+        authenticatedRetrofit.create(WorkLocationApi::class.java)
+
+    val workLocationRepository: WorkLocationRepository = WorkLocationRepositoryImpl(
+        workLocationApi = workLocationApi,
         json = json,
     )
 
