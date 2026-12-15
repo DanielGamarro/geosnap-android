@@ -2,6 +2,8 @@ package com.geosnap.android.di
 
 import android.content.Context
 import com.geosnap.android.BuildConfig
+import com.geosnap.android.core.location.AndroidLocationProvider
+import com.geosnap.android.core.location.LocationProvider
 import com.geosnap.android.core.network.ApiResult
 import com.geosnap.android.core.network.AuthInterceptor
 import com.geosnap.android.core.network.TokenAuthenticator
@@ -11,6 +13,9 @@ import com.geosnap.android.core.session.AuthTokens
 import com.geosnap.android.core.session.EncryptedTokenStorage
 import com.geosnap.android.core.session.SessionManager
 import com.geosnap.android.core.session.TokenStorage
+import com.geosnap.android.feature.attendance.data.AttendanceApi
+import com.geosnap.android.feature.attendance.data.AttendanceRepositoryImpl
+import com.geosnap.android.feature.attendance.domain.AttendanceRepository
 import com.geosnap.android.feature.auth.data.AuthApi
 import com.geosnap.android.feature.auth.data.AuthRepositoryImpl
 import com.geosnap.android.feature.auth.data.RefreshTokenRequest
@@ -107,6 +112,16 @@ class AppContainer(appContext: Context) {
 
     val workLocationRepository: WorkLocationRepository = WorkLocationRepositoryImpl(
         workLocationApi = workLocationApi,
+        json = json,
+    )
+
+    val locationProvider: LocationProvider = AndroidLocationProvider(appContext)
+
+    private val attendanceApi: AttendanceApi =
+        authenticatedRetrofit.create(AttendanceApi::class.java)
+
+    val attendanceRepository: AttendanceRepository = AttendanceRepositoryImpl(
+        attendanceApi = attendanceApi,
         json = json,
     )
 

@@ -15,8 +15,14 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.geosnap.android.core.session.SessionState
 import com.geosnap.android.di.AppContainer
+import com.geosnap.android.feature.attendance.ui.AttendanceHistoryRoute
+import com.geosnap.android.feature.attendance.ui.AttendanceHistoryViewModel
+import com.geosnap.android.feature.attendance.ui.CheckInRoute
+import com.geosnap.android.feature.attendance.ui.CheckInTargetOffice
+import com.geosnap.android.feature.attendance.ui.CheckInViewModel
 import com.geosnap.android.feature.auth.ui.LoginRoute
 import com.geosnap.android.feature.auth.ui.LoginViewModel
 import com.geosnap.android.feature.worklocations.ui.WorkLocationsRoute
@@ -32,13 +38,26 @@ data object LoginDestination
 @Serializable
 data object HomeDestination
 
+@Serializable
+data class CheckInDestination(
+    val companyId: String,
+    val companyName: String,
+    val workLocationId: String,
+    val locationName: String,
+    val latitude: Double,
+    val longitude: Double,
+    val radiusMeters: Int,
+)
+
+@Serializable
+data class HistoryDestination(
+    val companyId: String,
+    val companyName: String,
+)
+
 /**
- * [NAVEGACIÓN - GRAFO RAÍZ] Decide la pantalla activa reaccionando a SessionManager.sessionState.
- *
- * Flujo:
- * - SessionState.Loading -> pantalla de espera mientras se descifra DataStore al arrancar.
- * - SessionState.Unauthenticated -> navega a LoginDestination limpiando el historial (back stack).
- * - SessionState.Authenticated -> navega a HomeDestination limpiando Login del back stack.
+ * [NAVEGACIÓN - GRAFO RAÍZ] Decide la pantalla activa reaccionando a SessionManager.sessionState
+ * y gestiona la navegación interna del usuario autenticado (Home -> CheckIn / History).
  */
 @Composable
 fun GeoSnapNavHost(
@@ -69,7 +88,7 @@ fun GeoSnapNavHost(
                 }
             }
 
-            // Sincroniza cambios posteriores de sesión (login exitoso, logout o refresh revocado).
+            // Sincroniza cambios globales de sesión (login exitoso, logout o refresh revocado).
             LaunchedEffect(currentSession) {
                 val currentDestination = navController.currentDestination
                 when (currentSession) {
@@ -83,7 +102,11 @@ fun GeoSnapNavHost(
                     }
 
                     is SessionState.Authenticated -> {
-                        if (currentDestination?.hasRoute<HomeDestination>() != true) {
+                        val isAlreadyInAuthenticatedFlow =
+                            currentDestination?.hasRoute<HomeDestination>() == true ||
+                                currentDestination?.hasRoute<CheckInDestination>() == true ||
+                                currentDestination?.hasRoute<HistoryDestination>() == true
+                        if (!isAlreadyInAuthenticatedFlow) {
                             navController.navigate(HomeDestination) {
                                 popUpTo(0) { inclusive = true }
                                 launchSingleTop = true
@@ -116,7 +139,77 @@ fun GeoSnapNavHost(
                             authRepository = appContainer.authRepository,
                         ),
                     )
-                    WorkLocationsRoute(viewModel = workLocationsViewModel)
+                    WorkLocationsRoute(
+                        viewModel = workLocationsViewModel,
+                        onCheckInClick = { location ->
+                            navController.navigate(
+                                CheckInDestination(
+                                    companyId = location.companyId,
+                                    companyName = location.companyName,
+                                    workLocationId = location.id,
+                                    locationName = location.name,
+                                    latitude = location.latitude,
+                                    longitude = location.longitude,
+                                    radiusMeters = location.radiusMeters,
+                                ),
+                            )
+                        },
+                        onHistoryClick = { location ->
+                            navController.navigate(
+                                HistoryDestination(
+                                    companyId = location.companyId,
+                                    companyName = location.companyName,
+                                ),
+                            )
+                        },
+                    )
+                }
+
+                composable<CheckInDestination> { backStackEntry ->
+                    val route = backStackEntry.toRoute<CheckInDestination>()
+                    val office = CheckInTargetOffice(
+                        companyId = route.companyId,
+                        companyName = route.companyName,
+                        workLocationId = route.workLocationId,
+                        locationName = route.locationName,
+                        latitude = route.latitude,
+                        longitude = route.longitude,
+                        radiusMeters = route.radiusMeters,
+                    )
+                    val checkInViewModel: CheckInViewModel = viewModel(
+                        factory = CheckInViewModel.factory(
+                            office = office,
+                            locationProvider = appContainer.locationProvider,
+                            attendanceRepository = appContainer.attendanceRepository,
+                        ),
+                    )
+                    CheckInRoute(
+                        viewModel = checkInViewModel,
+                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateToHistory = {
+                            navController.navigate(
+                                HistoryDestination(
+                                    companyId = route.companyId,
+                                    companyName = route.companyName,
+                                ),
+                            )
+                        },
+                    )
+                }
+
+                composable<HistoryDestination> { backStackEntry ->
+                    val route = backStackEntry.toRoute<HistoryDestination>()
+                    val historyViewModel: AttendanceHistoryViewModel = viewModel(
+                        factory = AttendanceHistoryViewModel.factory(
+                            companyId = route.companyId,
+                            companyName = route.companyName,
+                            attendanceRepository = appContainer.attendanceRepository,
+                        ),
+                    )
+                    AttendanceHistoryRoute(
+                        viewModel = historyViewModel,
+                        onNavigateBack = { navController.popBackStack() },
+                    )
                 }
             }
         }

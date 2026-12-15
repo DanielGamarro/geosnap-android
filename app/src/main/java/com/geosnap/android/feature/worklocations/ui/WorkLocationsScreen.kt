@@ -67,6 +67,8 @@ import java.util.Locale
 @Composable
 fun WorkLocationsRoute(
     viewModel: WorkLocationsViewModel,
+    onCheckInClick: (WorkLocation) -> Unit,
+    onHistoryClick: (WorkLocation) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -86,24 +88,12 @@ fun WorkLocationsRoute(
         onRefresh = viewModel::onRefresh,
         onSelectLocation = viewModel::onSelectLocation,
         onLogoutClick = viewModel::onLogoutClick,
-        onCheckInClick = { location ->
-            coroutineScope.launch {
-                snackbarHostState.showSnackbar(
-                    "Fichaje en ${location.name} (GPS + cámara): se habilitará en la Fase 3.",
-                )
-            }
-        },
-        onHistoryClick = { location ->
-            coroutineScope.launch {
-                snackbarHostState.showSnackbar(
-                    "Historial de ${location.companyName}: se habilitará en la Fase 3.",
-                )
-            }
-        },
+        onCheckInClick = onCheckInClick,
+        onHistoryClick = onHistoryClick,
         onAdminPanelClick = { location ->
             coroutineScope.launch {
                 snackbarHostState.showSnackbar(
-                    "Panel de administración (${location.role.displayName}): se habilitará en la Fase 4.",
+                    "Panel de administración (${location.role.displayName}): se habilitará en la Fase 6.",
                 )
             }
         },
